@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Hidden Path Decoder — Responsive</title>
+<style>
+  :root{
+    --bg1: #0f1724;
+    --bg2: #13203a;
+    --card: rgba(255,255,255,0.04);
+    --glass: rgba(255,255,255,0.06);
+    --accent1: #ffcc00;
+    --accent2: #ff7a00;
+    --cell-size: 42px; 
+    --gap: 6px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; margin:0; font-family: "Segoe UI", Tahoma, sans-serif; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale}
+  body{
+    background: radial-gradient(circle at 10% 10%, #1b2a55 0%, #071425 55%), linear-gradient(180deg,var(--bg1),var(--bg2));
+    color: #eaf2ff;
+    padding: 18px;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    min-height:100vh;
+  }
+
+  .wrap{
+    width:100%;
+    max-width:1100px;
+    display:flex;
+    gap:24px;
+    align-items:flex-start;
+  }
+
+  .card{
+    background: var(--card);
+    border-radius:12px;
+    padding:16px;
+    width:320px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.02);
+    backdrop-filter: blur(6px);
+  }
+  .card h2{
+    margin:4px 0 12px;
+    color:var(--accent1);
+    font-size:18px;
+  }
+  .card ul{margin:0; padding-left:18px; line-height:1.6; font-size:14px; color:#e6eefc}
+  .card .small{font-size:12px; opacity:0.9; margin-top:10px; color:#cfe0ff}
+
+  .game-area{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  .title{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    margin-bottom:10px;
+  }
+  .title h1{
+    margin:0;
+    font-size:22px;
+    background: linear-gradient(90deg,var(--accent1),var(--accent2));
+    -webkit-background-clip:text; color:transparent;
+  }
+
+  .controls{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    margin-bottom:10px;
+  }
+
+  button.primary{
+    padding:10px 16px;
+    border-radius:10px;
+    border:none;
+    cursor:pointer;
+    font-weight:700;
+    background:linear-gradient(90deg,var(--accent1),var(--accent2));
+    color:#111;
+    box-shadow: 0 6px 18px rgba(255,130,0,0.12);
+  }
+  button.ghost{
+    padding:8px 12px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.06);
+    background:transparent;
+    color: #eaf2ff;
+    cursor:pointer;
+  }
+
+  #message{
+    min-height:26px;
+    padding:6px 12px;
+    border-radius:8px;
+    background:var(--glass);
+    color:#fff;
+    display:inline-block;
+    font-size:15px;
+  }
+
+  #game{
+    display:grid;
+    grid-template-columns: repeat(10, var(--cell-size));
+    grid-template-rows: repeat(10, var(--cell-size));
+    gap: var(--gap);
+    margin-top: 14px;
+    padding:14px;
+    border-radius:12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    box-shadow: 0 12px 30px rgba(2,6,23,0.6);
+  }
+
+  .cell{
+    width:var(--cell-size);
+    height:var(--cell-size);
+    border-radius:8px;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.18s;
+    touch-action: manipulation;
+    user-select: none;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    color:rgba(0,0,0,0.6);
+  }
+  .cell:hover{ transform:translateY(-4px); box-shadow: 0 8px 18px rgba(0,0,0,0.45) }
+
+  .path{ background:#e9eef8 } /* free */
+  .obstacle{ background:#0c0c0f; pointer-events:none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02);}
+  .start{ background: linear-gradient(180deg,#27d07a,#1e9c5e); color:#042414; font-weight:700 }
+  .end{ background: linear-gradient(180deg,#ff6b6b,#d64545); color:#2b0707; font-weight:800 }
+  .selected{ background: linear-gradient(180deg,#3aa0f3,#1f77d6); color:#031230; transform:scale(1.02) }
+  .chaser{ background: linear-gradient(180deg,#ffb556,#f08c2b); color:#392200; }
+
+
+  .dpad{
+    display:none;
+    margin-top:14px;
+    gap:8px;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .dpad .row{ display:flex; gap:8px; }
+  .dpad button{
+    width:56px; height:56px; border-radius:10px; border:none; font-size:20px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    color:#fff; box-shadow: 0 8px 20px rgba(0,0,0,0.45); cursor:pointer;
+  }
+  .dpad button:active{ transform:translateY(2px) scale(0.98) }
+
+  @media (max-width:900px){
+    .wrap{ flex-direction:column; align-items:center; gap:12px; padding-bottom:30px; }
+    .card{ width:100%; max-width:720px; order:2 }
+    .game-area{ width:100%; order:1; padding-top:6px }
+    .dpad{ display:flex; }
+  }
+  @media (max-width:480px){
+    :root{ --gap:5px }
+    .title h1{ font-size:20px }
+    .card ul { font-size:13px }
+    .dpad button{ width:52px; height:52px; font-size:18px }
+  }
+
+  .flex-row{ display:flex; gap:10px; align-items:center }
+  .muted{ opacity:0.9; font-size:13px; color:#cfe0ff; }
+
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="instructionsCard">
+      <h2>دستورالعمل بازی</h2>
+      <ul>
+        <li>بازی روی یک نقشهٔ ۱۰×۱۰ انجام می‌شود.</li>
+        <li>سفید = خانهٔ آزاد، سیاه = مانع، سبز = شروع (بالا-چپ)، قرمز = پایان (پایین-راست).</li>
+        <li>روی خانه‌های مجاور کلیک یا با دکمه‌های جهت مسیر بساز.</li>
+        <li>حرکت مورب غیرمجاز است؛ نمی‌توان روی سلول‌های مانع کلیک کرد یا یک خانه را دوبار انتخاب کرد.</li>
+        <li>مسیر آبی نشان‌دهندهٔ انتخاب فعلی شماست.</li>
+        <li>تعقیب‌کننده (نارنجی) از بالا-راست شروع می‌کند و به آخرین خانهٔ انتخابی شما نزدیک می‌شود.</li>
+        <li>اگر تعقیب‌کننده روی یکی از خانه‌های شما بیفتد، بازی باخته محسوب می‌شود.</li>
+      </ul>
+      <div class="small muted">در موبایل: از دکمه‌های جهت برای حرکت استفاده کن — مناسب لمس است.</div>
+      <div style="margin-top:10px" class="flex-row">
+        <button class="ghost" id="toggleMapBtn">تغییر مانع/پاک‌سازی</button>
+        <button class="ghost" id="regenBtn">تولید دوبارهٔ نقشه</button>
+      </div>
+    </div>
+
+    <div class="game-area">
+      <div class="title">
+        <h1>Hidden Path Decoder</h1>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="startBtn">شروع بازی</button>
+        <button class="ghost" id="resetBtn">بازنشانی مسیر</button>
+        <div id="message" aria-live="polite"></div>
+
+        <!-- اضافه شده: انتخاب درجه سختی -->
+        <div>
+          <label for="difficultySelect" style="margin-left:10px; font-size:14px; color:#eaf2ff;">درجه سختی:</label>
+          <select id="difficultySelect" aria-label="انتخاب درجه سختی">
+            <option value="easy">آسان</option>
+            <option value="medium" selected>متوسط</option>
+            <option value="hard">سخت</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="game" role="grid" aria-label="بازی"></div>
+      <div class="dpad" id="dpad">
+        <div class="row">
+          <div></div>
+          <button id="upBtn" aria-label="بالا">↑</button>
+          <div></div>
+        </div>
+        <div class="row">
+          <button id="leftBtn" aria-label="چپ">←</button>
+          <button id="downBtn" aria-label="پایین">↓</button>
+          <button id="rightBtn" aria-label="راست">→</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const gridSize = 10;
+const gameEl = document.getElementById('game');
+const messageEl = document.getElementById('message');
+const startBtn = document.getElementById('startBtn');
+const resetBtn = document.getElementById('resetBtn');
+const regenBtn = document.getElementById('regenBtn');
+const toggleMapBtn = document.getElementById('toggleMapBtn');
+const difficultySelect = document.getElementById('difficultySelect');
+
+let map = [];
+let started = false;
+let path = []; 
+let chaser = null;
+let chaserInterval = null;
+let playerReachedEnd = false;
+
+function setCellSize(){
+  const maxGridWidth = Math.min(window.innerWidth * 0.9, 680);
+  const gap = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--gap')) || 6;
+  const cellSize = Math.floor((maxGridWidth - (gridSize - 1) * gap) / gridSize);
+  document.documentElement.style.setProperty('--cell-size', cellSize + 'px');
+}
+window.addEventListener('resize', setCellSize);
+setCellSize();
+
+function getObstacleProbability(){
+  const diff = difficultySelect.value;
+  if(diff === 'easy') return 0.1;      // ۱۰٪ مانع
+  if(diff === 'medium') return 0.2;    // ۲۰٪ مانع
+  if(diff === 'hard') return 0.35;     // ۳۵٪ مانع
+  return 0.2;
+}
+
+function createMap(){
+  const prob = getObstacleProbability();
+  map = [];
+  for(let r=0;r<gridSize;r++){
+    const row = [];
+    for(let c=0;c<gridSize;c++){
+      row.push(Math.random() < prob ? 1 : 0);
+    }
+    map.push(row);
+  }
+  map[0][0] = 2; // start
+  map[gridSize-1][gridSize-1] = 3; // end
+}
+
+function renderMap(){
+  gameEl.innerHTML = '';
+  for(let r=0;r<gridSize;r++){
+    for(let c=0;c<gridSize;c++){
+      const div = document.createElement('div');
+      div.className = 'cell';
+      div.dataset.row = r;
+      div.dataset.col = c;
+      if(map[r][c] === 1) div.classList.add('obstacle');
+      else if(map[r][c] === 2) div.classList.add('start');
+      else if(map[r][c] === 3) div.classList.add('end');
+      else div.classList.add('path');
+
+      div.setAttribute('role','gridcell');
+      div.setAttribute('aria-label', `ردیف ${r+1} ستون ${c+1}`);
+
+      div.addEventListener('click', onCellClick);
+      gameEl.appendChild(div);
+    }
+  }
+  updateChaserUI();
+}
+
+function showMessage(txt, timeout=2200){
+  messageEl.textContent = txt;
+  if(timeout>0){
+    clearTimeout(messageEl._to);
+    messageEl._to = setTimeout(()=> {
+      if(messageEl.textContent === txt) messageEl.textContent = '';
+    }, timeout);
+  }
+}
+
+function onCellClick(e){
+  if(!started || playerReachedEnd) return;
+  const r = +e.currentTarget.dataset.row;
+  const c = +e.currentTarget.dataset.col;
+  handlePlayerMoveTo(r,c);
+}
+
+function handlePlayerMoveTo(row,col){
+  if(map[row][col] === 1) { showMessage('🚫 اینجا مانع است'); return; }
+  if(path.some(p=>p.row===row && p.col===col)) { showMessage('⚠️ این خانه قبلاً انتخاب شده'); return; }
+
+  if(path.length>0){
+    const last = path[path.length-1];
+    if(Math.abs(row-last.row) + Math.abs(col-last.col) !== 1){
+      showMessage('↔ فقط می‌توانی به خانهٔ مجاور بروی');
+      return;
+    }
+  } else {
+    if(map[row][col] !== 2){ showMessage('🔰 از خانهٔ سبز (شروع) بازی را آغاز کن'); return; }
+  }
+
+  path.push({row,col});
+  const idx = row * gridSize + col;
+  gameEl.children[idx].classList.remove('path','start','end');
+  gameEl.children[idx].classList.add('selected');
+
+  if(map[row][col] === 3){
+    if(isValidPath(path)){
+      showMessage('🎉 تبریک! مسیر صحیح است');
+    } else {
+      showMessage('❌ مسیر نامعتبر است');
+    }
+    playerReachedEnd = true;
+    clearInterval(chaserInterval);
+    started = false;
+  }
+}
+
+function isValidPath(p){
+  if(!p || p.length===0) return false;
+  if(p[0].row !== 0 || p[0].col !== 0) return false;
+  const end = {row:gridSize-1, col:gridSize-1};
+  const last = p[p.length-1];
+  if(last.row !== end.row || last.col !== end.col) return false;
+  for(let i=0;i<p.length;i++){
+    const {row,col} = p[i];
+    if(map[row][col] === 1) return false;
+    if(i>0){
+      const prev = p[i-1];
+      if(Math.abs(row-prev.row) + Math.abs(col-prev.col) !== 1) return false;
+    }
+  }
+  return true;
+}
+
+function placeChaser(){
+  chaser = {row:0, col:gridSize-1};
+  updateChaserUI();
+  clearInterval(chaserInterval);
+  chaserInterval = setInterval(moveChaser, 450);
+}
+
+function updateChaserUI(){
+  [...gameEl.children].forEach(cell => cell.classList.remove('chaser'));
+  if(!chaser) return;
+  const idx = chaser.row * gridSize + chaser.col;
+  const el = gameEl.children[idx];
+  if(el) el.classList.add('chaser');
+}
+
+function moveChaser(){
+  if(!path.length) return;
+  const target = path[path.length-1];
+  const dx = target.row - chaser.row;
+  const dy = target.col - chaser.col;
+  if(dx !== 0) chaser.row += Math.sign(dx);
+  else if(dy !== 0) chaser.col += Math.sign(dy);
+  updateChaserUI();
+
+  if(path.some(p=>p.row===chaser.row && p.col===chaser.col)){
+    showMessage('💥 تعقیب‌کننده رسید! باختی.', 5000);
+    clearInterval(chaserInterval);
+    started = false;
+    playerReachedEnd = true;
+  }
+}
+
+startBtn.addEventListener('click', ()=> {
+  started = true;
+  playerReachedEnd = false;
+  path = [];
+  clearInterval(chaserInterval);
+  createMap();
+  renderMap();
+  placeChaser();
+  showMessage('');
+});
+
+resetBtn.addEventListener('click', ()=> {
+  path = [];
+  playerReachedEnd = false;
+  started = true;
+  clearInterval(chaserInterval);
+  placeChaser();
+
+  for(let r=0;r<gridSize;r++){
+    for(let c=0;c<gridSize;c++){
+      const idx = r*gridSize + c;
+      const el = gameEl.children[idx];
+      el.classList.remove('selected','chaser');
+      if(map[r][c] === 1) { el.className='cell obstacle'; }
+      else if(map[r][c] === 2) el.className='cell start';
+      else if(map[r][c] === 3) el.className='cell end';
+      else el.className='cell path';
+    }
+  }
+  updateChaserUI();
+  showMessage('🔄 مسیر بازنشانی شد');
+});
+
+regenBtn.addEventListener('click', ()=> {
+  path = [];
+  playerReachedEnd = false;
+  started = false;
+  clearInterval(chaserInterval);
+  createMap();
+  renderMap();
+  showMessage('🗺️ نقشهٔ جدید تولید شد');
+});
+
+toggleMapBtn.addEventListener('click', ()=> {
+  if(started) return;
+  // وقتی کلیک روی نقشه بدون شروع، تغییر مانع/پاکسازی
+  gameEl.addEventListener('click', toggleMapCell);
+  showMessage('✏️ روی سلول کلیک کن تا مانع بسازی/پاک کنی');
+  setTimeout(() => {
+    gameEl.removeEventListener('click', toggleMapCell);
+    showMessage('');
+  }, 8000);
+});
+
+function toggleMapCell(e){
+  if(e.target.classList.contains('cell')){
+    const r = +e.target.dataset.row;
+    const c = +e.target.dataset.col;
+    if(map[r][c] === 2 || map[r][c] === 3) return; // شروع و پایان تغییر نمی‌کند
+    if(map[r][c] === 1){
+      map[r][c] = 0;
+      e.target.classList.remove('obstacle');
+      e.target.classList.add('path');
+    } else {
+      map[r][c] = 1;
+      e.target.classList.remove('path');
+      e.target.classList.add('obstacle');
+    }
+  }
+}
+
+// کنترل‌های دکمه‌های جهت (دکمه‌های dpad)
+const upBtn = document.getElementById('upBtn');
+const downBtn = document.getElementById('downBtn');
+const leftBtn = document.getElementById('leftBtn');
+const rightBtn = document.getElementById('rightBtn');
+
+function movePlayerDirection(dr, dc){
+  if(!started || playerReachedEnd) return;
+  if(path.length === 0){
+    if(dr === 0 && dc === 0) return;
+    // ابتدا باید از شروع (0,0) شروع کنیم
+    handlePlayerMoveTo(0,0);
+  }
+  const last = path.length ? path[path.length-1] : {row:0,col:0};
+  const newR = last.row + dr;
+  const newC = last.col + dc;
+  if(newR < 0 || newR >= gridSize || newC < 0 || newC >= gridSize) return;
+  handlePlayerMoveTo(newR,newC);
+}
+
+upBtn.addEventListener('click', ()=> movePlayerDirection(-1,0));
+downBtn.addEventListener('click', ()=> movePlayerDirection(1,0));
+leftBtn.addEventListener('click', ()=> movePlayerDirection(0,-1));
+rightBtn.addEventListener('click', ()=> movePlayerDirection(0,1));
+
+createMap();
+renderMap();
+placeChaser();
+
+</script>
+</body>
+</html>
